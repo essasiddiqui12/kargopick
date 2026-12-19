@@ -1,190 +1,101 @@
 import Link from "next/link";
-import { ArrowRight, Shield, Truck, BadgeCheck } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Barcode, Box, Dumbbell, FlaskConical, Headphones, PackageCheck, Truck } from "lucide-react";
 import ProductCard from "@/components/ProductCard";
 import BannerSlider from "@/components/BannerSlider";
-import CategoryCard from "@/components/CategoryCard";
 import RecentlyViewed from "@/components/RecentlyViewed";
-import { categories as staticCategories } from "@/data/products";
-import { getFeaturedProducts } from "@/lib/products";
-import type { CategoryInfo } from "@/types";
+import { getProducts } from "@/lib/products";
+import { createAdminClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-interface Banner {
-  id: number;
-  cta_url: string;
-  image_url: string;
-  is_active: boolean;
-  sort_order: number;
-}
-
-async function getBanners(): Promise<Banner[]> {
+async function activeBanners() {
   try {
-    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://kargopick.vercel.app";
-    const res = await fetch(`${baseUrl}/api/banners`, {
-      cache: "no-store",
-      headers: { "Accept": "application/json" },
-    });
-
-    if (!res.ok) {
-      console.error("Banners API responded with status:", res.status);
-      return [];
-    }
-
-    return await res.json();
-  } catch {
-    return [];
-  }
+    const { data } = await createAdminClient().from("promotional_banners").select("id,cta_url,desktop_image,is_active,sort_order,start_date,end_date").eq("is_active", true).order("sort_order");
+    const now = new Date().toISOString();
+    return (data ?? []).filter(b => b.desktop_image && (!b.start_date || b.start_date <= now) && (!b.end_date || b.end_date >= now))
+      .map(b => ({ id: b.id, cta_url: b.cta_url, image_url: b.desktop_image, is_active: b.is_active, sort_order: b.sort_order }));
+  } catch { return []; }
 }
 
-async function getCategories(): Promise<CategoryInfo[]> {
-  try {
-    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://kargopick.vercel.app";
-    const res = await fetch(`${baseUrl}/api/categories`, {
-      cache: "no-store",
-      headers: { "Accept": "application/json" },
-    });
-
-    if (!res.ok) {
-      console.error("Categories API responded with status:", res.status);
-      return staticCategories.map((cat) => ({
-        id: cat.id,
-        name: cat.name,
-        description: cat.description,
-        icon: cat.icon,
-        sort_order: 0,
-        is_active: true,
-      }));
-    }
-
-    return await res.json();
-  } catch {
-    return staticCategories.map((cat) => ({
-      id: cat.id,
-      name: cat.name,
-      description: cat.description,
-      icon: cat.icon,
-      sort_order: 0,
-      is_active: true,
-    }));
-  }
-}
+const shelves = [
+  { title:"Whey & protein", term:"whey", caption:"Compare flavour, pack size and price.", icon:Dumbbell, skin:"lime" },
+  { title:"Creatine", term:"creatine", caption:"See products and options in the catalog.", icon:FlaskConical, skin:"sand" },
+  { title:"Mass gainers", term:"gainer", caption:"Find packs and sizes in one place.", icon:Box, skin:"lilac" },
+] as const;
 
 export default async function HomePage() {
-  const featured = await getFeaturedProducts();
-  const banners = await getBanners();
-  const categories = await getCategories();
+  const [catalog, banners] = await Promise.all([getProducts(), activeBanners()]);
+  const featuredShelf = [...catalog].sort((a,b) => Number(b.inStock) - Number(a.inStock) || Number(Boolean(b.badge)) - Number(Boolean(a.badge))).slice(0, 8);
 
   return (
-    <>
-      {banners.length > 0 && (
-        <section className="w-full">
-          <BannerSlider banners={banners} />
+    <div className="kp-home">
+      <section className="kp-wrap kp-hero" aria-labelledby="store-title">
+        <div className="kp-hero-copy">
+          <p className="kp-eyebrow kp-hero-kicker"><span /> KargoPick · Sports nutrition</p>
+          <h1 id="store-title">Fuel your<br />next session<span>.</span></h1>
+          <p>Shop whey, creatine and gym essentials. Compare the options and check delivery before you pay.</p>
+          <div className="kp-hero-links">
+            <Link className="kp-button kp-button-light" href="/products">Shop the catalog <ArrowRight size={17} aria-hidden /></Link>
+            <Link className="kp-subtle-link" href="/track-order">Track an order <ArrowUpRight size={15} aria-hidden /></Link>
+          </div>
+        </div>
+        <div className="kp-hero-visual">
+          <div className="kp-spotlight kp-hero-directory">
+            <div className="kp-directory-heading">
+              <p className="kp-eyebrow"><span /> The training edit</p>
+              <p>Find what you came for.</p>
+            </div>
+            <div className="kp-directory-links" aria-label="Quick shop">
+              {shelves.map(({title,term,icon:Icon},index) => <Link href={`/products?q=${term}`} key={term}>
+                <span className="kp-directory-index">0{index+1}</span><Icon size={22} strokeWidth={1.7} aria-hidden />
+                <strong>{title}</strong><ArrowUpRight aria-hidden size={18} />
+              </Link>)}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="kp-wrap kp-section" aria-labelledby="shop-shelves">
+        <div className="kp-section-heading">
+          <div><p className="kp-eyebrow">Find your essentials</p><h2 id="shop-shelves">Shop by category</h2></div>
+          <Link className="kp-text-link" href="/products">View all <ArrowUpRight size={17} aria-hidden /></Link>
+        </div>
+        <div className="kp-shelves">
+          {shelves.map(({title,term,caption,icon:Icon,skin}) => (
+            <Link className={`kp-shelf kp-${skin}`} key={term} href={`/products?q=${term}`}>
+              <Icon size={46} strokeWidth={1.4} aria-hidden />
+              <span><strong>{title}</strong><small>{caption}</small></span>
+              <ArrowDownRight size={19} aria-hidden />
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {banners.length > 0 && <section className="kp-wrap kp-section" aria-label="Offers from KargoPick"><BannerSlider banners={banners} /></section>}
+
+      {featuredShelf.length > 0 && (
+        <section className="kp-wrap kp-section" aria-labelledby="featured">
+          <div className="kp-section-heading">
+            <div><p className="kp-eyebrow">On the shelf</p><h2 id="featured">Featured products</h2></div>
+            <Link className="kp-text-link" href="/products">Browse all <ArrowUpRight size={17} aria-hidden /></Link>
+          </div>
+          <div className="kp-grid">{featuredShelf.map(product => <ProductCard key={product.id} product={product} />)}</div>
         </section>
       )}
 
-      <section className="relative border-y border-surface-200/80 bg-white/60 backdrop-blur-sm overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-r from-brand-50/40 via-white/60 to-brand-50/40" />
-        <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-3 gap-3 sm:gap-6">
-            {[
-              {
-                icon: Shield,
-                title: "Check the Label",
-                desc: "Ask us for current batch and label details",
-                color: "from-emerald-500 to-teal-600",
-                bg: "bg-emerald-50",
-                border: "border-emerald-100",
-                text: "text-emerald-700",
-              },
-              {
-                icon: Truck,
-                title: "Confirm Delivery",
-                desc: "Confirm shipping and arrival for your PIN code",
-                color: "from-blue-500 to-indigo-600",
-                bg: "bg-blue-50",
-                border: "border-blue-100",
-                text: "text-blue-700",
-              },
-              {
-                icon: BadgeCheck,
-                title: "Track Your Order",
-                desc: "Look up your order status online",
-                color: "from-amber-500 to-orange-600",
-                bg: "bg-amber-50",
-                border: "border-amber-100",
-                text: "text-amber-700",
-              },
-            ].map((item) => (
-              <div
-                key={item.title}
-                className="group flex flex-col items-center text-center rounded-xl sm:rounded-2xl border border-surface-200 bg-white/80 p-3 sm:p-5 shadow-sm transition-all duration-300 hover:shadow-xl hover:shadow-brand-500/10 hover:border-brand-300 hover:-translate-y-1"
-              >
-                <div
-                  className={`flex h-10 w-10 sm:h-14 sm:w-14 flex-shrink-0 items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-to-br ${item.color} text-white shadow-md sm:shadow-lg shadow-brand-500/20 transition-transform duration-300 group-hover:scale-110 group-hover:shadow-xl`}
-                >
-                  <item.icon className="h-5 w-5 sm:h-7 sm:w-7" />
-                </div>
-                <div className="mt-2 sm:mt-3 min-w-0">
-                  <h3 className="font-bold text-surface-900 text-xs sm:text-base sm:text-lg leading-tight sm:leading-tight">
-                    {item.title}
-                  </h3>
-                  <p className="mt-0.5 text-[11px] sm:text-sm text-surface-500 leading-relaxed hidden sm:block">
-                    {item.desc}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
+      <section className="kp-wrap kp-section" aria-labelledby="before-order">
+        <div className="kp-service">
+          <div><p className="kp-eyebrow"><span /> Shop with confidence</p><h2 id="before-order">Know before you order.</h2></div>
+          <Link href="/contact"><Barcode aria-hidden /><strong>Check the label</strong><small>Ask for details from the current batch.</small></Link>
+          <Link href="/contact"><Truck aria-hidden /><strong>Confirm delivery</strong><small>Check charges and timing for your PIN code.</small></Link>
+          <Link href="/track-order"><PackageCheck aria-hidden /><strong>Track your order</strong><small>Use your order number and checkout phone.</small></Link>
         </div>
       </section>
-
-      <section className="relative mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8 bg-white overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-brand-50/60 via-white to-emerald-50/40" />
-        <div className="absolute top-0 left-1/4 w-96 h-96 bg-brand-200/30 rounded-full blur-3xl" />
-        <div className="absolute bottom-0 right-1/4 w-80 h-80 bg-emerald-200/30 rounded-full blur-3xl" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-teal-100/20 rounded-full blur-3xl" />
-        <div className="relative text-center mb-10 sm:mb-14">
-          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-surface-900">
-            Shop by Category
-          </h2>
-          <p className="mt-3 text-base sm:text-lg text-surface-500 max-w-2xl mx-auto">
-            Find exactly what your body needs
-          </p>
-        </div>
-        <div className="relative grid grid-cols-2 md:grid-cols-2 lg:grid-cols-2 gap-4 sm:gap-6">
-          {categories
-            .filter((cat) => cat.is_active)
-            .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name))
-            .map((category) => (
-              <CategoryCard key={category.id} category={category} />
-            ))}
-        </div>
-      </section>
-
-      <section className="bg-white/40 backdrop-blur-sm py-16 border-t border-surface-200/60">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-2xl font-bold text-surface-900 sm:text-3xl">Featured Products</h2>
-              <p className="mt-2 text-surface-500">Top picks loved by our customers</p>
-            </div>
-            <Link
-              href="/products"
-              className="hidden sm:inline-flex items-center gap-1 text-brand-600 hover:text-brand-700 text-sm font-medium"
-            >
-              View All <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-          <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
-            {featured.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
-        </div>
-      </section>
-
       <RecentlyViewed />
-    </>
+      <div className="kp-wrap kp-bottom-help">
+        <span><Headphones size={17} aria-hidden /> Need help choosing a product?</span>
+        <Link className="kp-text-link" href="/contact">Contact KargoPick <ArrowRight size={16} aria-hidden /></Link>
+      </div>
+    </div>
   );
 }

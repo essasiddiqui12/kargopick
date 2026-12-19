@@ -42,8 +42,9 @@ export default async function ProductsPage({
   );
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-6">
+    <div className="kp-wrap py-6 sm:py-9">
+      <div className="kp-catalog-head mb-5">
+        <p className="kp-eyebrow mb-2">KargoPick catalog</p>
         <h1 className="break-words text-3xl font-bold text-surface-900">
           {q ? `Results for “${q}”` : relatedSubcategory?.name ?? relatedCategory?.name ?? "Shop all products"}
         </h1>
@@ -62,7 +63,7 @@ export default async function ProductsPage({
           <Link href="/products" className="mt-3 inline-block font-semibold text-brand-700 underline">Browse all products</Link>
         </div>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="kp-grid">
           {products.map(({ product, variant }) => (
             <ProductCard key={product.id} product={product} matchingVariant={variant} />
           ))}

@@ -14,9 +14,10 @@ export default async function StoreLayout({
   const { logoUrl } = await getSiteSettings().catch(() => ({ logoUrl: null }));
 
   return (
-    <div className="bg-mesh min-h-screen text-surface-800 flex flex-col overflow-x-hidden">
+    <div className="kp-store min-h-screen flex flex-col">
+      <a href="#store-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-3">Skip to products</a>
       <Header logoUrl={logoUrl} />
-      <main className="flex-1">{children}</main>
+      <main id="store-main" className="flex-1">{children}</main>
       <Footer logoUrl={logoUrl} />
       <CartDrawer />
       <WhatsAppButton />
