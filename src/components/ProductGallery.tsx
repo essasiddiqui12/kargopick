@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef } from "react";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, Play } from "lucide-react";
 
@@ -31,53 +31,27 @@ export default function ProductGallery({
   ];
 
   const gallery = mediaItems.length > 0 ? mediaItems : [];
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
+  const [current, setCurrent] = useState<{ override?: string; index: number } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  useEffect(() => {
-    function updateArrows() {
-      const el = scrollRef.current;
-      if (!el) return;
-      setCanScrollLeft(el.scrollLeft > 2);
-      setCanScrollRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 2);
-    }
+  const overrideIndex = gallery.findIndex((item) => item.url === activeImageOverride);
+  const activeIndex = current && current.override === activeImageOverride ? current.index : activeImageOverride ? overrideIndex : 0;
+  const activeItem = activeIndex >= 0
+    ? gallery[activeIndex]
+    : activeImageOverride
+      ? { type: "image" as const, url: activeImageOverride }
+      : gallery[0];
 
-    const el = scrollRef.current;
-    if (el) {
-      updateArrows();
-      el.addEventListener("scroll", updateArrows, { passive: true });
-    }
-    window.addEventListener("resize", updateArrows);
-    return () => {
-      if (el) {
-        el.removeEventListener("scroll", updateArrows);
-      }
-      window.removeEventListener("resize", updateArrows);
-    };
-  }, []);
-
-  function scroll(direction: "left" | "right") {
-    const el = scrollRef.current;
-    if (!el) return;
-    const amount = el.clientWidth * 0.8;
-    el.scrollBy({
-      left: direction === "left" ? -amount : amount,
-      behavior: "smooth",
-    });
+  function selectImage(index: number) {
+    setCurrent({ override: activeImageOverride, index });
   }
 
-  if (gallery.length === 0) {
+  if (!activeItem) {
     return (
       <div className="relative aspect-[3/4] sm:aspect-square overflow-hidden rounded-2xl border border-surface-200 bg-surface-100" />
     );
   }
-
-  const activeItem = activeImageOverride
-    ? { type: "image" as const, url: activeImageOverride }
-    : gallery[activeIndex];
 
   return (
     <div className="space-y-3">
@@ -107,22 +81,22 @@ export default function ProductGallery({
 
         {gallery.length > 1 && (
           <>
-            {canScrollLeft && (
+            {activeIndex > 0 && (
               <button
                 type="button"
-                onClick={() => scroll("left")}
+                onClick={() => selectImage(activeIndex - 1)}
                 className="absolute left-2 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-surface-700 shadow-md hover:bg-white"
-                aria-label="Previous"
+                aria-label="Previous product photo or video"
               >
                 <ChevronLeft className="h-5 w-5" />
               </button>
             )}
-            {canScrollRight && (
+            {activeIndex < gallery.length - 1 && (
               <button
                 type="button"
-                onClick={() => scroll("right")}
+                onClick={() => selectImage(activeIndex < 0 ? 0 : activeIndex + 1)}
                 className="absolute right-2 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-surface-700 shadow-md hover:bg-white"
-                aria-label="Next"
+                aria-label="Next product photo or video"
               >
                 <ChevronRight className="h-5 w-5" />
               </button>
@@ -141,7 +115,9 @@ export default function ProductGallery({
             <button
               key={`${item.url}-${index}`}
               type="button"
-              onClick={() => setActiveIndex(index)}
+              onClick={() => selectImage(index)}
+              aria-label={`View product ${item.type} ${index + 1}`}
+              aria-pressed={index === activeIndex}
               className={`relative h-14 w-14 flex-shrink-0 snap-start overflow-hidden rounded-xl border-2 transition-all ${
                 index === activeIndex
                   ? "border-brand-500 ring-2 ring-brand-200"
@@ -151,7 +127,7 @@ export default function ProductGallery({
               {item.type === "image" ? (
                 <Image
                   src={item.url}
-                  alt={`${name} ${index + 1}`}
+                  alt=""
                   fill
                   className="object-cover"
                   sizes="56px"

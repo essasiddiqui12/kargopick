@@ -11,7 +11,7 @@ export default async function StoreLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { logoUrl } = await getSiteSettings();
+  const { logoUrl } = await getSiteSettings().catch(() => ({ logoUrl: null }));
 
   return (
     <div className="bg-mesh min-h-screen text-surface-800 flex flex-col overflow-x-hidden">

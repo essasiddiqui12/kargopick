@@ -90,8 +90,8 @@ export default async function HomePage() {
             {[
               {
                 icon: Shield,
-                title: "100% Authentic",
-                desc: "Genuine products only",
+                title: "Check the Label",
+                desc: "Ask us for current batch and label details",
                 color: "from-emerald-500 to-teal-600",
                 bg: "bg-emerald-50",
                 border: "border-emerald-100",
@@ -99,8 +99,8 @@ export default async function HomePage() {
               },
               {
                 icon: Truck,
-                title: "Fast Delivery",
-                desc: "Pan-India shipping",
+                title: "Confirm Delivery",
+                desc: "Confirm shipping and arrival for your PIN code",
                 color: "from-blue-500 to-indigo-600",
                 bg: "bg-blue-50",
                 border: "border-blue-100",
@@ -108,8 +108,8 @@ export default async function HomePage() {
               },
               {
                 icon: BadgeCheck,
-                title: "Best Prices",
-                desc: "Direct import savings",
+                title: "Track Your Order",
+                desc: "Look up your order status online",
                 color: "from-amber-500 to-orange-600",
                 bg: "bg-amber-50",
                 border: "border-amber-100",

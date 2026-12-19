@@ -1,12 +1,10 @@
-"use client";
-
 import { Mail, Phone, MapPin, Clock, MessageCircle, User } from "lucide-react";
 import { BRAND_EMAIL } from "@/lib/brand";
-import { formatWhatsAppDisplay, getWhatsAppUrl, buildEnquiryMessage } from "@/lib/whatsapp";
+import { getWhatsAppUrl, buildEnquiryMessage } from "@/lib/whatsapp";
 
 export default function ContactForm() {
   const whatsappUrl = getWhatsAppUrl(buildEnquiryMessage());
-  const phoneDisplay = formatWhatsAppDisplay();
+
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -57,32 +55,18 @@ export default function ContactForm() {
         </div>
       </div>
 
-      <div className="mt-8 rounded-2xl border border-surface-200 bg-surface-50 p-6 sm:p-8">
-        <h2 className="text-xl font-bold text-surface-900">Send Us a Message</h2>
-        <form className="mt-6 grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); alert("This is a demo contact form. Please reach out via WhatsApp or email for now."); }}>
-          <div className="sm:col-span-1">
-            <label className="block text-sm font-medium text-surface-700 mb-1">Full Name</label>
-            <input required className="w-full rounded-lg border border-surface-200 bg-white px-3 py-2 text-sm text-surface-900 focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-100" placeholder="Your name" />
-          </div>
-          <div className="sm:col-span-1">
-            <label className="block text-sm font-medium text-surface-700 mb-1">Phone Number</label>
-            <input required className="w-full rounded-lg border border-surface-200 bg-white px-3 py-2 text-sm text-surface-900 focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-100" placeholder="9876543210" />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="block text-sm font-medium text-surface-700 mb-1">Email</label>
-            <input required type="email" className="w-full rounded-lg border border-surface-200 bg-white px-3 py-2 text-sm text-surface-900 focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-100" placeholder="you@example.com" />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="block text-sm font-medium text-surface-700 mb-1">Message</label>
-            <textarea required rows={4} className="w-full rounded-lg border border-surface-200 bg-white px-3 py-2 text-sm text-surface-900 focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-100" placeholder="How can we help you?" />
-          </div>
-          <div className="sm:col-span-2">
-            <button type="submit" className="inline-flex items-center gap-2 rounded-xl bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-600">
-              Send Message
-            </button>
-          </div>
-        </form>
-      </div>
+      <section className="mt-8 rounded-2xl border border-surface-200 bg-surface-50 p-6 sm:p-8" aria-labelledby="order-help">
+        <h2 id="order-help" className="text-xl font-bold text-surface-900">Get help before you order</h2>
+        <ul className="mt-4 space-y-2 text-sm leading-relaxed text-surface-700">
+          <li><strong>Product details:</strong> Ask for the label and expiry of the current batch.</li>
+          <li><strong>Delivery:</strong> Share your PIN code so the store can confirm availability, shipping charges, and the estimated arrival.</li>
+          <li><strong>Returns:</strong> Ask what return or replacement terms apply to your item before paying.</li>
+        </ul>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <a href={`mailto:${BRAND_EMAIL}`} className="min-h-11 rounded-xl border border-surface-200 bg-white px-4 py-3 text-sm font-semibold text-surface-900 hover:border-brand-400">Email the store</a>
+          <a href="/track-order" className="min-h-11 rounded-xl border border-surface-200 bg-white px-4 py-3 text-sm font-semibold text-surface-900 hover:border-brand-400">Track an order</a>
+        </div>
+      </section>
 
       <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl border border-surface-200 bg-surface-50 p-6">
         <div>

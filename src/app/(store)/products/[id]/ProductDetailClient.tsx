@@ -13,11 +13,13 @@ import TrackView from "@/components/TrackView";
 export default function ProductDetailClient({
   product,
   related,
+  initialVariantId,
 }: {
   product: Product;
   related: Product[];
+  initialVariantId?: string;
 }) {
-  const [activeImageOverride, setActiveImageOverride] = useState(product.image);
+  const [activeImageOverride, setActiveImageOverride] = useState<string>();
 
   return (
     <>
@@ -28,7 +30,7 @@ export default function ProductDetailClient({
       />
 
       <div className="grid gap-6 lg:grid-cols-2 lg:gap-12 lg:items-start">
-        <div className="min-w-0 rounded-2xl border border-surface-200 bg-white p-4 shadow-sm sm:p-5">
+        <div id="product-media" className="scroll-mt-24 min-w-0 rounded-2xl border border-surface-200 bg-white p-4 shadow-sm sm:p-5">
           <ProductGallery
             images={product.images}
             videos={product.videos}
@@ -42,6 +44,7 @@ export default function ProductDetailClient({
         <div className="min-w-0">
           <ProductDetailInfo
             product={product}
+            initialVariantId={initialVariantId}
             onVariantImageChange={setActiveImageOverride}
           />
         </div>

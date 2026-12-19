@@ -1,66 +1,70 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import ProductCard from "@/components/ProductCard";
 import ProductFilters from "@/components/ProductFilters";
 import { categories } from "@/data/products";
-import { searchProducts } from "@/lib/products";
-import { ProductFilters as Filters } from "@/types";
+import { getProducts } from "@/lib/products";
+import { getAllSubcategories } from "@/lib/categories";
+import { catalogFacets, discoverCatalog, parsePriceBound } from "@/lib/catalog-discovery";
 
 export default async function ProductsPage({
   searchParams,
 }: {
-  searchParams: Promise<{
-    category?: string;
-    subcategory?: string;
-    q?: string;
-    min?: string;
-    max?: string;
-    stock?: string;
-    sort?: string;
-  }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-
-  const filters: Filters = {
-    category: params.category || "all",
-    subcategory: params.subcategory,
-    query: params.q,
-    minPrice: params.min ? parseInt(params.min, 10) : undefined,
-    maxPrice: params.max ? parseInt(params.max, 10) : undefined,
-    inStock:
-      params.stock === "in" ? true : params.stock === "out" ? false : null,
-    sort: (params.sort as Filters["sort"]) || undefined,
-  };
-
-  const products = await searchProducts(filters);
-  const activeCategory = categories.find((c) => c.id === filters.category);
+  const read = (key: string) => typeof params[key] === "string" ? params[key].trim().slice(0, 120) : undefined;
+  const category = read("category");
+  const subcategory = read("subcategory");
+  const q = read("q");
+  const min = parsePriceBound(read("min"));
+  const max = parsePriceBound(read("max"));
+  const [catalog, allSubcategories] = await Promise.all([getProducts(), getAllSubcategories()]);
+  const subcategories = allSubcategories.filter((entry) => entry.is_active);
+  const relatedCategory = categories.find((entry) => entry.id === category);
+  const relatedSubcategory = subcategories.find((entry) => entry.id === subcategory);
+  const inverted = min != null && max != null && min > max;
+  const products = inverted ? [] : discoverCatalog(catalog, {
+    category: category === "all" ? undefined : category,
+    subcategory,
+    q,
+    min,
+    max,
+    stock: read("stock"),
+    sort: read("sort"),
+    brand: read("brand"),
+    flavour: read("flavour"),
+    size: read("size"),
+  });
+  const scoped = catalog.filter((product) =>
+    (!category || category === "all" || product.category === category) &&
+    (!subcategory || product.subcategory === subcategory)
+  );
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-surface-900">
-          {params.q
-            ? `Results for "${params.q}"`
-            : activeCategory
-              ? activeCategory.name
-              : "All Products"}
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mb-6">
+        <h1 className="break-words text-3xl font-bold text-surface-900">
+          {q ? `Results for “${q}”` : relatedSubcategory?.name ?? relatedCategory?.name ?? "Shop all products"}
         </h1>
-        <p className="mt-2 text-surface-500">
+        <p className="mt-2 text-surface-600" role="status">
           {products.length} product{products.length !== 1 ? "s" : ""} found
         </p>
       </div>
 
       <Suspense fallback={<div className="h-20" />}>
-        <ProductFilters />
+        <ProductFilters facets={catalogFacets(scoped)} subcategories={subcategories} />
       </Suspense>
 
       {products.length === 0 ? (
-        <p className="text-center text-surface-500 py-20">
-          No products match your search. Try different filters.
-        </p>
+        <div className="rounded-2xl border border-surface-200 bg-white px-5 py-12 text-center">
+          <p className="text-surface-700">{inverted ? "Minimum price must not be higher than maximum price." : "No products match these filters."}</p>
+          <Link href="/products" className="mt-3 inline-block font-semibold text-brand-700 underline">Browse all products</Link>
+        </div>
       ) : (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {products.map((product) => (
-            <ProductCard key={product.id} product={product} />
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {products.map(({ product, variant }) => (
+            <ProductCard key={product.id} product={product} matchingVariant={variant} />
           ))}
         </div>
       )}

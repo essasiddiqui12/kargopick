@@ -1,6 +1,7 @@
 import Link from "next/link";
 import OrderConfirmationClient from "@/components/OrderConfirmationClient";
-import { getOrderById } from "@/lib/orders";
+import { cookies } from "next/headers";
+import { getOrderForConfirmation } from "@/lib/orders";
 import { buildOrderAlertFromOrder, getWhatsAppUrl } from "@/lib/whatsapp";
 import { BRAND_NAME } from "@/lib/brand";
 
@@ -15,14 +16,15 @@ export default async function OrderConfirmationPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const order = await getOrderById(id);
+  const receiptToken = (await cookies()).get("kargopick-receipt")?.value ?? "";
+  const order = await getOrderForConfirmation(id, receiptToken);
 
   if (!order) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-20 text-center">
-        <h1 className="text-2xl font-bold text-surface-900">Order not found</h1>
+        <h1 className="text-2xl font-bold text-surface-900">Open your order with tracking</h1>
         <p className="mt-2 text-surface-500">
-          We couldn&apos;t find that order. Please check the ID and try again.
+          To protect your details, use your order ID and phone number to look up an order from another session.
         </p>
         <Link
           href="/track-order"
@@ -34,7 +36,7 @@ export default async function OrderConfirmationPage({
     );
   }
 
-  const adminNotifyUrl = getWhatsAppUrl(buildOrderAlertFromOrder(order as any));
+  const adminNotifyUrl = getWhatsAppUrl(buildOrderAlertFromOrder(order));
 
   return <OrderConfirmationClient order={order} adminNotifyUrl={adminNotifyUrl} />;
 }

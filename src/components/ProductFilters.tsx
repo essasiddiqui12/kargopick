@@ -1,252 +1,134 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
-import { useState, useEffect, useCallback } from "react";
-import { Search, SlidersHorizontal, X, Loader2 } from "lucide-react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Search, SlidersHorizontal, X } from "lucide-react";
 import { categories } from "@/data/products";
+import { facetNames } from "@/lib/catalog-discovery";
+import type { CatalogFacets, FacetName } from "@/lib/catalog-discovery";
+import type { SubcategoryInfo } from "@/types";
 
-export default function ProductFilters() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
+const labels: Record<FacetName, string> = { brand: "Brand", flavour: "Flavour", size: "Pack size / weight" };
+const selectClass = "min-h-11 w-full rounded-lg border border-surface-300 bg-white px-3 text-sm text-surface-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100";
+const labelClass = "mb-1 block text-sm font-medium text-surface-700";
+const notableCategories = ["whey-protein", "creatine", "mass-gainer"];
 
-  const [showFilters, setShowFilters] = useState(false);
-  const [query, setQuery] = useState(searchParams.get("q") || "");
-  const [subcategories, setSubcategories] = useState<{ id: string; name: string }[]>([]);
-  const [loadingSubcategories, setLoadingSubcategories] = useState(false);
+export default function ProductFilters({
+  facets,
+  subcategories,
+}: {
+  facets: CatalogFacets;
+  subcategories: SubcategoryInfo[];
+}) {
+  const params = useSearchParams();
+  const category = params.get("category") ?? "";
+  const subcategory = params.get("subcategory") ?? "";
+  const quick = notableCategories.flatMap((id) => {
+    const found = subcategories.find((item) => item.id === id);
+    return found ? [found] : [];
+  });
+  const scoped = subcategories.filter((item) => item.parent_category === category);
+  const priceInputs = [["min", "Min price (₹)"], ["max", "Max price (₹)"]] as const;
+  const filtersActive = ["brand", "flavour", "size", "min", "max", "stock", "sort"].some((key) => !!params.get(key));
+  const clearVisible = [category, subcategory, params.get("q")].some(Boolean) || filtersActive;
 
-  const currentCategory = searchParams.get("category") || "all";
-  const currentSubcategory = searchParams.get("subcategory") || "";
-
-  useEffect(() => {
-    async function fetchSubcategories() {
-      if (currentCategory === "all") {
-        setSubcategories([]);
-        return;
-      }
-
-      setLoadingSubcategories(true);
-      try {
-        const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://kargopick.vercel.app";
-        const res = await fetch(`${baseUrl}/api/subcategories/${currentCategory}`, {
-          cache: "no-store",
-        });
-
-        if (res.ok) {
-          const data = await res.json();
-          setSubcategories(data);
-        } else {
-          setSubcategories([]);
-        }
-      } catch {
-        setSubcategories([]);
-      } finally {
-        setLoadingSubcategories(false);
-      }
-    }
-
-    fetchSubcategories();
-  }, [currentCategory]);
-
-  const current = {
-    category: currentCategory,
-    subcategory: currentSubcategory,
-    q: searchParams.get("q") || "",
-    min: searchParams.get("min") || "",
-    max: searchParams.get("max") || "",
-    stock: searchParams.get("stock") || "all",
-    sort: searchParams.get("sort") || "",
-  };
-
-  const updateParams = useCallback(
-    (updates: Record<string, string>) => {
-      const params = new URLSearchParams(searchParams.toString());
-      Object.entries(updates).forEach(([key, value]) => {
-        if (!value || value === "all") params.delete(key);
-        else params.set(key, value);
-      });
-      router.push(`/products?${params.toString()}`);
-    },
-    [router, searchParams]
-  );
-
-  function handleSearch(e: React.FormEvent) {
-    e.preventDefault();
-    updateParams({ q: query });
+  function categoryHref(next: string, sub = "") {
+    const search = new URLSearchParams();
+    const q = params.get("q");
+    if (q) search.set("q", q);
+    if (next) search.set("category", next);
+    if (sub) search.set("subcategory", sub);
+    return search.size ? `/products?${search}` : "/products";
   }
-
-  function clearFilters() {
-    setQuery("");
-    router.push("/products");
-  }
-
-  const hasActiveFilters =
-    current.q || current.min || current.max || current.stock !== "all" || current.sort || current.subcategory;
 
   return (
-    <div className="mb-8 space-y-4">
-      <form onSubmit={handleSearch} className="flex gap-2">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-surface-400" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search products..."
-            className="w-full rounded-xl border border-surface-200 bg-white py-2.5 pl-10 pr-4 text-sm focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-100"
-          />
+    <section aria-label="Product search and filters" className="mb-8 space-y-4">
+      <nav aria-label="Product categories" className="flex flex-wrap gap-2">
+        {[{ id: "", name: "All products" }, ...categories].map((item) => {
+          const selected = item.id === category;
+          return (
+            <Link key={item.id} href={categoryHref(item.id)} aria-current={selected && !subcategory ? "page" : undefined}
+              className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold ${selected ? "border-brand-500 bg-brand-50 text-brand-700" : "border-surface-200 bg-white text-surface-700 hover:border-brand-300"}`}>
+              {item.name}
+            </Link>
+          );
+        })}
+      </nav>
+      {(category ? scoped : quick).length > 0 && (
+        <nav aria-label={category ? "Subcategories" : "Popular supplement categories"} className="flex flex-wrap gap-2">
+          {(category ? scoped : quick).map((item) => (
+            <Link key={item.id} href={categoryHref(item.parent_category, item.id)} aria-current={item.id === subcategory ? "page" : undefined}
+              className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-medium ${item.id === subcategory ? "border-brand-500 bg-brand-50 text-brand-700" : "border-surface-200 bg-white text-surface-700 hover:border-brand-300"}`}>
+              {item.name}
+            </Link>
+          ))}
+        </nav>
+      )}
+
+      <form key={params.toString()} method="get" action="/products" className="space-y-3">
+        {category && <input type="hidden" name="category" value={category} />}
+        {subcategory && <input type="hidden" name="subcategory" value={subcategory} />}
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="relative min-w-36 flex-1">
+            <label htmlFor="catalog-search" className={labelClass}>Search products</label>
+            <Search aria-hidden="true" className="pointer-events-none absolute bottom-3.5 left-3 h-4 w-4 text-surface-500" />
+            <input id="catalog-search" name="q" type="search" defaultValue={params.get("q") ?? ""} maxLength={120} placeholder="Try whey or chocolate" className={`${selectClass} pl-9`} />
+          </div>
+          <button type="submit" className="min-h-11 rounded-lg bg-brand-600 px-5 text-sm font-semibold text-white hover:bg-brand-700">
+            Search
+          </button>
         </div>
-        <button
-          type="submit"
-          className="rounded-xl bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-600"
-        >
-          Search
-        </button>
-        <button
-          type="button"
-          onClick={() => setShowFilters(!showFilters)}
-          className={`flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium transition-colors ${
-            showFilters || hasActiveFilters
-              ? "border-brand-300 bg-brand-50 text-brand-700"
-              : "border-surface-200 bg-white text-surface-600 hover:border-brand-300"
-          }`}
-        >
-          <SlidersHorizontal className="h-4 w-4" />
-          Filters
-        </button>
+
+        <details open={filtersActive || undefined} className="rounded-xl border border-surface-200 bg-white">
+          <summary className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-4 text-sm font-semibold text-surface-800">
+            <SlidersHorizontal aria-hidden="true" className="h-4 w-4" /> Filters and sorting
+          </summary>
+          <div className="space-y-4 border-t border-surface-200 p-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {facetNames.map((facet) => {
+                const current = params.get(facet);
+                if (!facets[facet].length && !current) return null;
+                return (
+                  <div key={facet}>
+                    <label htmlFor={`catalog-${facet}`} className={labelClass}>{labels[facet]}</label>
+                    <select id={`catalog-${facet}`} name={facet} defaultValue={current ?? ""} className={selectClass}>
+                      <option value="">Any</option>
+                      {current && !facets[facet].some((choice) => choice.value === current) && <option value={current}>{current}</option>}
+                      {facets[facet].map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
+                    </select>
+                  </div>
+                );
+              })}
+              {priceInputs.map(([key, label]) => (
+                <div key={key}>
+                  <label htmlFor={`catalog-${key}`} className={labelClass}>{label}</label>
+                  <input id={`catalog-${key}`} name={key} type="number" inputMode="decimal" min="0" step=".01" defaultValue={params.get(key) ?? ""} className={selectClass} />
+                </div>
+              ))}
+              <div>
+                <label htmlFor="catalog-stock" className={labelClass}>Availability</label>
+                <select id="catalog-stock" name="stock" defaultValue={params.get("stock") ?? ""} className={selectClass}>
+                  <option value="">Any</option><option value="in">In stock</option><option value="out">Out of stock</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="catalog-sort" className={labelClass}>Sort by</label>
+                <select id="catalog-sort" name="sort" defaultValue={params.get("sort") ?? ""} className={selectClass}>
+                  <option value="">Default</option><option value="price-asc">Price: low to high</option>
+                  <option value="price-desc">Price: high to low</option><option value="name">Name A–Z</option><option value="rating">Highest rated</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" className="min-h-11 rounded-lg bg-brand-600 px-5 text-sm font-semibold text-white hover:bg-brand-700">Apply filters</button>
+          </div>
+        </details>
       </form>
 
-      <div className="flex flex-wrap gap-2">
-        <button
-          onClick={() => updateParams({ category: "all", subcategory: "" })}
-          className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${
-            current.category === "all"
-              ? "bg-brand-500 text-white shadow-sm shadow-brand-500/25"
-              : "bg-white text-surface-600 border border-surface-200 hover:border-brand-300"
-          }`}
-        >
-          All
-        </button>
-        {categories.map((cat) => (
-          <button
-            key={cat.id}
-            onClick={() => updateParams({ category: cat.id, subcategory: "" })}
-            className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${
-              current.category === cat.id
-                ? "bg-brand-500 text-white shadow-sm shadow-brand-500/25"
-                : "bg-white text-surface-600 border border-surface-200 hover:border-brand-300"
-            }`}
-          >
-            {cat.icon} {cat.name}
-          </button>
-        ))}
-      </div>
-
-      {subcategories.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-surface-500 uppercase tracking-wide">
-            Subcategories:
-          </span>
-          {loadingSubcategories ? (
-            <Loader2 className="h-4 w-4 animate-spin text-surface-400" />
-          ) : (
-            <>
-              <button
-                onClick={() => updateParams({ subcategory: "" })}
-                className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-                  !currentSubcategory
-                    ? "bg-brand-500 text-white shadow-sm shadow-brand-500/25"
-                    : "bg-white text-surface-600 border border-surface-200 hover:border-brand-300"
-                }`}
-              >
-                All
-              </button>
-              {subcategories.map((sub) => (
-                <button
-                  key={sub.id}
-                  onClick={() => updateParams({ subcategory: sub.id })}
-                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-                    currentSubcategory === sub.id
-                      ? "bg-brand-500 text-white shadow-sm shadow-brand-500/25"
-                      : "bg-white text-surface-600 border border-surface-200 hover:border-brand-300"
-                  }`}
-                >
-                  {sub.name}
-                </button>
-              ))}
-            </>
-          )}
-        </div>
+      {clearVisible && (
+        <Link href="/products" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand-700 underline">
+          <X aria-hidden="true" className="h-4 w-4" /> Clear all
+        </Link>
       )}
-
-      {showFilters && (
-        <div className="rounded-xl border border-surface-200 bg-white p-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <label className="block text-xs font-medium text-surface-500 mb-1">
-              Min Price (₹)
-            </label>
-            <input
-              type="number"
-              min="0"
-              defaultValue={current.min}
-              onBlur={(e) => updateParams({ min: e.target.value })}
-              className="w-full rounded-lg border border-surface-200 px-3 py-2 text-sm focus:border-brand-400 focus:outline-none"
-              placeholder="0"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-surface-500 mb-1">
-              Max Price (₹)
-            </label>
-            <input
-              type="number"
-              min="0"
-              defaultValue={current.max}
-              onBlur={(e) => updateParams({ max: e.target.value })}
-              className="w-full rounded-lg border border-surface-200 px-3 py-2 text-sm focus:border-brand-400 focus:outline-none"
-              placeholder="10000"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-surface-500 mb-1">
-              Availability
-            </label>
-            <select
-              value={current.stock}
-              onChange={(e) => updateParams({ stock: e.target.value })}
-              className="w-full rounded-lg border border-surface-200 px-3 py-2 text-sm focus:border-brand-400 focus:outline-none"
-            >
-              <option value="all">All</option>
-              <option value="in">In Stock</option>
-              <option value="out">Out of Stock</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-surface-500 mb-1">
-              Sort By
-            </label>
-            <select
-              value={current.sort}
-              onChange={(e) => updateParams({ sort: e.target.value })}
-              className="w-full rounded-lg border border-surface-200 px-3 py-2 text-sm focus:border-brand-400 focus:outline-none"
-            >
-              <option value="">Default</option>
-              <option value="price-asc">Price: Low to High</option>
-              <option value="price-desc">Price: High to Low</option>
-              <option value="name">Name A-Z</option>
-              <option value="rating">Highest Rated</option>
-            </select>
-          </div>
-        </div>
-      )}
-
-      {hasActiveFilters && (
-        <button
-          onClick={clearFilters}
-          className="inline-flex items-center gap-1 text-sm text-surface-500 hover:text-brand-600"
-        >
-          <X className="h-3.5 w-3.5" /> Clear all filters
-        </button>
-      )}
-    </div>
+    </section>
   );
 }

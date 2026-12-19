@@ -1,8 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/server";
-import { orderToRow, rowToOrder } from "@/lib/supabase/mappers";
-import { incrementCouponUsage, validateCouponForOrder } from "@/lib/coupons";
-import { reserveStockForOrder } from "@/lib/products";
-import { Order, OrderItem, OrderStatus } from "@/types";
+import { rowToOrder } from "@/lib/supabase/mappers";
+import { Order, OrderStatus } from "@/types";
 
 export function normalizePhone(phone: string): string {
   const digits = phone.replace(/\D/g, "");
@@ -34,6 +32,18 @@ export async function getOrderById(id: string): Promise<Order | undefined> {
   return data ? rowToOrder(data) : undefined;
 }
 
+export async function getOrderForConfirmation(id: string, token: string): Promise<Order | undefined> {
+  if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(token)) return undefined;
+  const { data, error } = await createAdminClient()
+    .from("orders")
+    .select("*")
+    .eq("id", id)
+    .eq("receipt_token", token)
+    .maybeSingle();
+  if (error) return undefined;
+  return data ? rowToOrder(data) : undefined;
+}
+
 export async function trackOrder(
   orderId: string,
   phone: string
@@ -41,46 +51,6 @@ export async function trackOrder(
   const order = await getOrderById(orderId.trim().toUpperCase());
   if (!order) return null;
   if (normalizePhone(order.phone) !== normalizePhone(phone)) return null;
-  return order;
-}
-
-export async function createOrder(data: {
-  customerName: string;
-  phone: string;
-  address: string;
-  items: OrderItem[];
-  subtotal: number;
-  discount?: number;
-  couponCode?: string;
-  total: number;
-  notes?: string;
-}): Promise<Order> {
-  if (data.couponCode) {
-    const result = await validateCouponForOrder(data.couponCode, data.subtotal, data.discount ?? 0);
-    if (!result.valid) {
-      throw new Error(result.error);
-    }
-  }
-
-  await reserveStockForOrder(data.items);
-
-  const id = `ORD-${Date.now().toString(36).toUpperCase()}-${crypto.randomUUID().split("-")[0]}`;
-  const order: Order = {
-    ...data,
-    id,
-    status: "pending",
-    createdAt: new Date().toISOString(),
-  };
-
-  const supabase = createAdminClient();
-  const { error } = await supabase.from("orders").insert(orderToRow(order));
-
-  if (error) throw new Error(error.message);
-
-  if (data.couponCode) {
-    await incrementCouponUsage(data.couponCode);
-  }
-
   return order;
 }
 

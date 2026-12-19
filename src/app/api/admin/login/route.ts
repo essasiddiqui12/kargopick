@@ -3,9 +3,11 @@ import {
   createSession,
   verifyPassword,
 } from "@/lib/auth";
+import { isAdminEnabled } from "@/lib/auth-session";
 import { checkRateLimit, getClientIP } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
+  if (!isAdminEnabled()) return NextResponse.json({ error: "Admin access is temporarily disabled." }, { status: 503 });
   const ip = getClientIP(request);
   const rateLimit = checkRateLimit(ip);
 
@@ -16,16 +18,19 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { password } = await request.json();
+  const payload: unknown = await request.json().catch(() => null);
+  const password = payload && typeof payload === "object" && "password" in payload ? payload.password : undefined;
 
-  if (!password || !(await verifyPassword(password))) {
+  if (typeof password !== "string" || !(await verifyPassword(password))) {
     return NextResponse.json(
       { error: "Invalid password", remaining: rateLimit.remaining },
       { status: 401 }
     );
   }
 
-  const sessionId = await createSession();
+  let sessionId: string;
+  try { sessionId = await createSession(); }
+  catch { return NextResponse.json({ error: "Admin sign-in temporarily unavailable." }, { status: 503 }); }
 
   const response = NextResponse.json({ success: true });
   response.cookies.set("kargopick-admin-session", sessionId, {

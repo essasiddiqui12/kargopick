@@ -1,27 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useMemo, useEffect } from "react";
-import { ChevronRight, Star, ShieldCheck, MessageCircle, Truck } from "lucide-react";
-import { Product, ProductVariant } from "@/types";
+import { useState, useEffect } from "react";
+import { ChevronRight, Star, MessageCircle } from "lucide-react";
+import { Product } from "@/types";
 import { categories, formatPrice } from "@/data/products";
-import { StockStatus, getStockStatus } from "@/lib/products";
 import AddToCartButton from "@/components/AddToCartButton";
 import WhatsAppShareButton from "@/components/WhatsAppShareButton";
 import ProductDescription from "@/components/ProductDescription";
 
-function stockPill(status: StockStatus, stock: number) {
-  if (status === "out_of_stock") {
+function stockPill(stock: number) {
+  if (stock <= 0) {
     return (
       <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700">
         Out of Stock
-      </span>
-    );
-  }
-  if (status === "low_stock") {
-    return (
-      <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
-        Only {stock} left
       </span>
     );
   }
@@ -32,71 +24,33 @@ function stockPill(status: StockStatus, stock: number) {
   );
 }
 
-function groupVariantsByAttribute(variants: ProductVariant[]): Record<string, string[]> {
-  const groups: Record<string, string[]> = {};
-  for (const v of variants) {
-    if (!v.isActive) continue;
-    for (const key of Object.keys(v.attributes)) {
-      const value = v.attributes[key];
-      if (!groups[key]) groups[key] = [];
-      if (!groups[key].includes(value)) {
-        groups[key].push(value);
-      }
-    }
-  }
-  return groups;
-}
-
-function getFilteredVariants(variants: ProductVariant[], selected: Record<string, string>): ProductVariant[] {
-  return variants.filter((v) => {
-    if (!v.isActive) return false;
-    return Object.entries(selected).every(([key, value]) => v.attributes[key] === value);
-  });
-}
-
-export default function ProductDetailInfo({ 
-  product, 
+export default function ProductDetailInfo({
+  product,
   onVariantImageChange,
-}: { 
+  initialVariantId,
+}: {
   product: Product;
-  onVariantImageChange?: (url: string) => void;
+  onVariantImageChange?: (url?: string) => void;
+  initialVariantId?: string;
 }) {
   const category = categories.find((c) => c.id === product.category);
-  const variants = product.variants || [];
-  const hasVariants = variants.length > 0;
+  const variants = product.variants?.filter((variant) => variant.isActive) ?? [];
+  const hasVariants = Boolean(product.variants?.length);
+  const initialVariant = variants.find((variant) => variant.id === initialVariantId)
+    ?? variants.find((variant) => variant.isDefault && variant.stock > 0)
+    ?? variants.find((variant) => variant.stock > 0)
+    ?? variants.find((variant) => variant.isDefault)
+    ?? variants[0];
+  const [choice, setChoice] = useState("");
+  const selectedVariant = variants.find((variant) => variant.id === choice) ?? initialVariant;
 
-  const attributeGroups = useMemo(() => groupVariantsByAttribute(variants), [variants]);
-
-  const [selectedAttributes, setSelectedAttributes] = useState<Record<string, string>>(() => {
-    if (!hasVariants) return {};
-    const defaultVariant = variants.find((v) => v.isDefault && v.isActive) || variants.find((v) => v.isActive);
-    if (defaultVariant) {
-      const initial: Record<string, string> = {};
-      for (const [key, value] of Object.entries(defaultVariant.attributes)) {
-        initial[key] = value;
-      }
-      return initial;
-    }
-    return {};
-  });
-
-  const activeVariants = useMemo(() => getFilteredVariants(variants, selectedAttributes), [variants, selectedAttributes]);
-  const selectedVariant = activeVariants.find((v) => {
-    return Object.entries(selectedAttributes).every(([key, value]) => v.attributes[key] === value);
-  }) || activeVariants[0];
-
-  const displayPrice = selectedVariant ? selectedVariant.price : product.price;
+  const displayPrice = selectedVariant?.price ?? product.price;
   const displayOriginalPrice = selectedVariant ? selectedVariant.originalPrice : product.originalPrice;
-  const displayStock = selectedVariant ? selectedVariant.stock : product.stock;
-  const displayImage = selectedVariant?.image || product.image;
+  const displayStock = selectedVariant?.stock ?? (hasVariants ? 0 : product.stock);
 
   useEffect(() => {
-    if (onVariantImageChange && selectedVariant?.image) {
-      onVariantImageChange(selectedVariant.image);
-    }
+    onVariantImageChange?.(selectedVariant?.image);
   }, [selectedVariant?.image, onVariantImageChange]);
-
-  const stockStatus = getStockStatus({ ...product, stock: displayStock, price: displayPrice });
 
   const hasDiscount = displayOriginalPrice != null && displayOriginalPrice > displayPrice;
   const discount = hasDiscount
@@ -104,18 +58,6 @@ export default function ProductDetailInfo({
         ((displayOriginalPrice! - displayPrice) / displayOriginalPrice!) * 100
       )
     : 0;
-
-  function handleAttributeSelect(attributeKey: string, value: string) {
-    setSelectedAttributes((prev) => {
-      const current = prev[attributeKey];
-      if (current === value) {
-        const next = { ...prev };
-        delete next[attributeKey];
-        return next;
-      }
-      return { ...prev, [attributeKey]: value };
-    });
-  }
 
   return (
     <div className="static lg:sticky lg:top-24 lg:self-start">
@@ -134,7 +76,7 @@ export default function ProductDetailInfo({
               {product.badge}
             </span>
           )}
-          {stockPill(stockStatus, displayStock)}
+          {stockPill(displayStock)}
         </div>
 
         <h1 className="mt-4 text-2xl font-bold tracking-tight text-surface-900 sm:text-3xl break-words">
@@ -159,42 +101,17 @@ export default function ProductDetailInfo({
           </span>
         </div>
 
-        {hasVariants && (
-          <div className="mt-6 space-y-4">
-            {Object.entries(attributeGroups).map(([key, values]) => (
-              <div key={key}>
-                <p className="text-sm font-medium text-surface-700 capitalize mb-2">
-                  {key}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {values.map((value) => {
-                    const isSelected = selectedAttributes[key] === value;
-                    const isAvailable = variants.some((v) => {
-                      if (!v.isActive) return false;
-                      const testSelected = { ...selectedAttributes, [key]: value };
-                      return getFilteredVariants(variants, testSelected).length > 0;
-                    });
-
-                    return (
-                      <button
-                        key={value}
-                        onClick={() => handleAttributeSelect(key, value)}
-                        disabled={!isAvailable}
-                        className={`px-3 py-2 sm:px-4 sm:py-2 rounded-xl text-sm font-medium border transition-colors active:scale-95 ${
-                          isSelected
-                            ? "border-brand-500 bg-brand-50 text-brand-700"
-                            : isAvailable
-                              ? "border-surface-200 bg-white text-surface-700 hover:border-brand-300 active:border-brand-400"
-                              : "border-surface-100 bg-surface-50 text-surface-400 cursor-not-allowed line-through"
-                        }`}
-                      >
-                        {value}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
+        {variants.length > 0 && (
+          <div className="mt-6">
+            <label htmlFor="product-option" className="mb-2 block text-sm font-semibold text-surface-700">Choose flavour or pack</label>
+            <select id="product-option" value={selectedVariant?.id ?? ""} onChange={(event) => setChoice(event.target.value)}
+              className="min-h-12 w-full rounded-xl border border-surface-300 bg-white px-3 py-2 text-sm text-surface-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100">
+              {variants.map((variant) => (
+                <option key={variant.id} value={variant.id}>
+                  {variant.name} · {formatPrice(variant.price)}{variant.stock <= 0 ? " · Out of stock" : ""}
+                </option>
+              ))}
+            </select>
           </div>
         )}
 
@@ -214,62 +131,40 @@ export default function ProductDetailInfo({
               </>
             )}
           </div>
-          <p className="mt-1.5 text-xs text-surface-500">
-            Inclusive of taxes · Order via cart or WhatsApp
-          </p>
+          {selectedVariant && <p className="mt-1.5 text-sm text-surface-600">Price for the selected option.</p>}
         </div>
 
         <div className="mt-4 sm:mt-6">
           <ProductDescription text={product.description} />
         </div>
 
-        {(product.weight || product.origin) && (
-          <dl className="mt-4 sm:mt-6 grid grid-cols-2 gap-3 rounded-xl bg-surface-50 p-3 sm:p-4 text-sm">
-            {product.weight && (
-              <div>
-                <dt className="text-xs font-medium uppercase tracking-wide text-surface-400">
-                  Weight
-                </dt>
-                <dd className="mt-0.5 font-medium text-surface-800">
-                  {product.weight}
-                </dd>
-              </div>
-            )}
-            {product.origin && (
-              <div>
-                <dt className="text-xs font-medium uppercase tracking-wide text-surface-400">
-                  Origin
-                </dt>
-                <dd className="mt-0.5 font-medium text-surface-800">
-                  {product.origin}
-                </dd>
-              </div>
-            )}
-          </dl>
-        )}
-
-        <ul className="mt-4 sm:mt-6 space-y-2 text-sm text-surface-600">
-          <li className="flex items-center gap-2.5">
-            <ShieldCheck className="h-4 w-4 flex-shrink-0 text-brand-500" />
-            Authentic supplements & imported products
-          </li>
-          <li className="flex items-center gap-2.5">
-            <MessageCircle className="h-4 w-4 flex-shrink-0 text-brand-500" />
-            WhatsApp support for orders & queries
-          </li>
-          <li className="flex items-center gap-2.5">
-            <Truck className="h-4 w-4 flex-shrink-0 text-brand-500" />
-            Delivery across India
-          </li>
-        </ul>
+        <section aria-labelledby="product-facts" className="mt-6 rounded-xl border border-surface-200 bg-surface-50 p-4">
+          <h2 id="product-facts" className="font-semibold text-surface-900">Product details</h2>
+          {(selectedVariant || product.weight || product.origin) && (
+            <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+              {selectedVariant && <div><dt className="text-xs font-semibold text-surface-600">Selected option</dt><dd className="text-sm text-surface-900">{selectedVariant.name}</dd></div>}
+              {Object.entries(selectedVariant?.attributes ?? {}).filter(([, value]) => typeof value === "string" && value.trim()).map(([key, value]) => (
+                <div key={key}><dt className="text-xs font-semibold capitalize text-surface-600">{key.replace(/[-_]+/g, " ")}</dt><dd className="text-sm text-surface-900">{value}</dd></div>
+              ))}
+              {!selectedVariant && product.weight && <div><dt className="text-xs font-semibold text-surface-600">Pack size</dt><dd className="text-sm text-surface-900">{product.weight}</dd></div>}
+              {product.origin && <div><dt className="text-xs font-semibold text-surface-600">Origin</dt><dd className="text-sm text-surface-900">{product.origin}</dd></div>}
+            </dl>
+          )}
+          <p className="mt-3 text-sm leading-relaxed text-surface-700">
+            Need the ingredient list, allergen details, nutrition label or batch expiry for this pack? Ask for the current label before ordering.
+          </p>
+          <Link href="/contact" className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700 underline">
+            <MessageCircle aria-hidden="true" className="h-4 w-4" /> Ask a product question
+          </Link>
+        </section>
 
         <div className="mt-6 sm:mt-8 space-y-3 border-t border-surface-100 pt-4 sm:pt-6">
-          <AddToCartButton
+          {(!hasVariants || selectedVariant) && <AddToCartButton
             product={product}
             fullWidth
             variantId={selectedVariant?.id}
             variantName={selectedVariant?.name}
-          />
+          />}
           <WhatsAppShareButton product={product} fullWidth />
         </div>
       </div>

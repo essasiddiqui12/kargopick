@@ -3,18 +3,18 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Star, ShoppingCart } from "lucide-react";
-import { Product } from "@/types";
+import { Product, ProductVariant } from "@/types";
 import { formatPrice } from "@/data/products";
 import { useCart } from "@/context/CartContext";
-import { useRouter } from "next/navigation";
 
 interface ProductCardProps {
   product: Product;
+  matchingVariant?: ProductVariant;
 }
 
-export default function ProductCard({ product }: ProductCardProps) {
+export default function ProductCard({ product, matchingVariant }: ProductCardProps) {
   const { addToCart } = useCart();
-  const router = useRouter();
+  const productHref = `/products/${encodeURIComponent(product.id)}${matchingVariant ? `?variant=${encodeURIComponent(matchingVariant.id)}` : ""}`;
 
   const discount = product.originalPrice
     ? Math.round(
@@ -26,14 +26,14 @@ export default function ProductCard({ product }: ProductCardProps) {
 
   return (
     <div className="group relative flex flex-col overflow-hidden rounded-2xl border border-surface-200 bg-white/80 backdrop-blur-sm shadow-sm transition-all hover:border-brand-300 hover:shadow-lg hover:shadow-brand-500/10">
-      <Link href={`/products/${product.id}`} className="relative aspect-square overflow-hidden bg-surface-100">
+      <Link href={productHref} className="relative aspect-square overflow-hidden bg-surface-100">
         <Image
           src={
-            hasVariants
+            matchingVariant?.image || (hasVariants
               ? (product.variants!.find((v) => v.isDefault && v.isActive)?.image ||
                   product.variants!.find((v) => v.isActive)?.image ||
                   product.image)
-              : product.image
+              : product.image)
           }
           alt={product.name}
           fill
@@ -59,7 +59,7 @@ export default function ProductCard({ product }: ProductCardProps) {
       </Link>
 
       <div className="flex flex-1 flex-col p-4">
-        <Link href={`/products/${product.id}`}>
+        <Link href={productHref}>
           <h3 className="font-semibold text-surface-900 group-hover:text-brand-600 transition-colors line-clamp-1">
             {product.name}
           </h3>
@@ -71,13 +71,14 @@ export default function ProductCard({ product }: ProductCardProps) {
           <span className="text-xs text-surface-400">({product.reviews})</span>
         </div>
 
-        {product.weight && (
+        {matchingVariant && <p className="mt-1 text-xs text-surface-600">{matchingVariant.name}</p>}
+        {product.weight && !matchingVariant && (
           <p className="mt-1 text-xs text-surface-400">{product.weight}</p>
         )}
 
          <div className="mt-auto pt-3 flex items-center justify-between gap-2">
            <div className="min-w-0">
-             {hasVariants ? (
+             {hasVariants && !matchingVariant ? (
                <>
                  <span className="text-base sm:text-lg font-bold text-brand-600">
                    From {formatPrice(product.price)}
@@ -104,7 +105,7 @@ export default function ProductCard({ product }: ProductCardProps) {
 
            {hasVariants ? (
              <Link
-               href={`/products/${product.id}`}
+               href={productHref}
                className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl bg-brand-500 text-white hover:bg-brand-600 active:scale-95 transition-colors shadow-sm shadow-brand-500/25"
                aria-label={`Select options for ${product.name}`}
              >

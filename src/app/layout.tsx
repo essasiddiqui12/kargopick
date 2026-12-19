@@ -9,7 +9,7 @@ const inter = Inter({ subsets: ["latin"] });
 export const metadata: Metadata = {
   title: `${BRAND_NAME} | Gym Supplements, Proteins & Imported Products`,
   description:
-    "Shop premium gym supplements, whey proteins, and authentic imported products from China. Best prices, fast delivery across India.",
+    "Browse KargoPick’s gym supplements and protein catalog. Compare sizes and flavours, confirm delivery, and track your order.",
 };
 
 export default function RootLayout({
